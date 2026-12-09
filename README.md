@@ -1,5 +1,7 @@
 # Tally
 
+[![CI](https://github.com/toobeloong/Tally/actions/workflows/ci.yml/badge.svg)](https://github.com/toobeloong/Tally/actions/workflows/ci.yml)
+
 一款 Things 3 风格的任务管理应用，使用 SwiftUI + SwiftData 构建，同时支持 macOS 与 iOS。
 
 ## 功能特性

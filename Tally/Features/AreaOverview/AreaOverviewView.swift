@@ -49,6 +49,7 @@ struct AreaOverviewView: View {
 
     @AppStorage(AreaViewStyle.storageKey) private var styleRaw: String = AreaViewStyle.list.rawValue
     @State private var collapsedProjectIDs: Set<UUID> = []
+    @State private var dropTargetProjectID: UUID?
     @State private var newProjectContext: NewProjectContext?
 
     private struct NewProjectContext: Identifiable {
@@ -150,8 +151,15 @@ struct AreaOverviewView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !isAreaMode {
-                TodoBatchBar(todos: allTodos, selectedIDs: state.selectedTodoIDs)
+            VStack(spacing: 0) {
+                HiddenCompletedHint(hiddenCount: hiddenCompletedCount) {
+                    withAnimation(outlineAnimation) {
+                        appState.showAllCompleted.toggle()
+                    }
+                }
+                if !isAreaMode {
+                    TodoBatchBar(todos: allTodos, selectedIDs: state.selectedTodoIDs)
+                }
             }
         }
     }
@@ -272,6 +280,31 @@ struct AreaOverviewView: View {
         .padding(.leading, CGFloat(depth) * 16)
         .padding(.vertical, 3)
         .contentShape(Rectangle())
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(dropTargetProjectID == project.id ? theme.accent.opacity(0.12) : Color.clear)
+        )
+        .animation(outlineAnimation, value: dropTargetProjectID)
+        .dropDestination(for: String.self) { items, _ in
+            guard let raw = items.first, let payload = DragPayload(rawValue: raw) else { return false }
+            switch payload {
+            case .todo(let draggedID):
+                guard let todo = allTodos.first(where: { $0.id == draggedID }) else { return false }
+                guard todo.project?.id != project.id else { return false }
+                TodoOrganizer.move(todo, to: project, in: context)
+                return true
+            case .project(let draggedID):
+                return adoptProject(draggedID, under: project)
+            }
+        } isTargeted: { targeted in
+            withAnimation(outlineAnimation) {
+                if targeted {
+                    dropTargetProjectID = project.id
+                } else if dropTargetProjectID == project.id {
+                    dropTargetProjectID = nil
+                }
+            }
+        }
         .contextMenu {
             Button("新建子项目") {
                 newProjectContext = NewProjectContext(parent: project)
@@ -356,11 +389,13 @@ struct AreaOverviewView: View {
     private var directTodos: [Todo] {
         if let area {
             return allTodos
-                .filter { $0.project == nil && $0.area?.id == area.id }
+                .filter { $0.project == nil && $0.area?.id == area.id && !appState.hidesCompleted($0) }
                 .sorted(by: todoOrder)
         }
         if let project {
-            return project.todos.sorted(by: todoOrder)
+            return project.todos
+                .filter { !appState.hidesCompleted($0) }
+                .sorted(by: todoOrder)
         }
         return []
     }
@@ -384,7 +419,30 @@ struct AreaOverviewView: View {
     }
 
     private func projectTodos(of project: Project) -> [Todo] {
-        project.todos.sorted(by: todoOrder)
+        project.todos
+            .filter { !appState.hidesCompleted($0) }
+            .sorted(by: todoOrder)
+    }
+
+    private var hiddenCompletedCount: Int {
+        guard appState.hideCompletedEnabled else { return 0 }
+        return allTodos.filter { todo in
+            todo.isHiddenCompleted(days: appState.hideCompletedDays) && isInScope(todo)
+        }.count
+    }
+
+    private func isInScope(_ todo: Todo) -> Bool {
+        if let area {
+            return todo.area?.id == area.id || todo.project?.area?.id == area.id
+        }
+        if let project {
+            var node = todo.project
+            while let current = node {
+                if current.id == project.id { return true }
+                node = current.parent
+            }
+        }
+        return false
     }
 
     private func todoOrder(_ lhs: Todo, _ rhs: Todo) -> Bool {
@@ -422,6 +480,25 @@ struct AreaOverviewView: View {
         try? context.save()
     }
 
+    private func adoptProject(_ draggedID: UUID, under parent: Project) -> Bool {
+        guard let dragged = projects.first(where: { $0.id == draggedID }) else { return false }
+        guard dragged.id != parent.id else { return false }
+        guard !isDescendant(parent, of: dragged) else { return false }
+        dragged.parent = parent
+        dragged.area = parent.area
+        try? context.save()
+        return true
+    }
+
+    private func isDescendant(_ candidate: Project, of ancestor: Project) -> Bool {
+        var current = candidate.parent
+        while let node = current {
+            if node.id == ancestor.id { return true }
+            current = node.parent
+        }
+        return false
+    }
+
     @ViewBuilder
     private func contextMenu(for todo: Todo) -> some View {
         Button(todo.isCompleted ? "标记为未完成" : "完成") {
@@ -442,6 +519,7 @@ struct AreaOverviewView: View {
             }
             try? context.save()
         }
+        TodoMoveMenu(todo: todo)
         Divider()
         Button("删除", role: .destructive) {
             withAnimation(outlineAnimation) {

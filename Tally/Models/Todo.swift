@@ -139,4 +139,12 @@ final class Todo {
         }
         return false
     }
+
+    /// 是否已完成超过 `days` 天，应按「自动隐藏已完成」从列表中移除。
+    /// 未完成或缺少完成日期的任务永不隐藏。纯函数，便于单测。
+    func isHiddenCompleted(days: Int, now: Date = .now, calendar: Calendar = .current) -> Bool {
+        guard status == .completed, let completedDate else { return false }
+        guard let cutoff = calendar.date(byAdding: .day, value: -max(days, 0), to: now) else { return false }
+        return completedDate < cutoff
+    }
 }

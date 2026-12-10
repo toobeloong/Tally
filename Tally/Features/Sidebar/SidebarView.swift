@@ -79,8 +79,13 @@ struct SidebarView: View {
                         .background(dropTargetID == area.id ? theme.accent.opacity(0.12) : Color.clear)
                         .animation(sidebarAnimation, value: dropTargetID)
                         .dropDestination(for: String.self) { items, _ in
-                            guard let raw = items.first, let draggedID = UUID(uuidString: raw) else { return false }
-                            return assignProject(draggedID, toArea: area)
+                            guard let raw = items.first, let payload = DragPayload(rawValue: raw) else { return false }
+                            switch payload {
+                            case .project(let draggedID):
+                                return assignProject(draggedID, toArea: area)
+                            case .todo(let draggedID):
+                                return assignTodo(draggedID, toArea: area)
+                            }
                         } isTargeted: { targeted in
                             withAnimation(sidebarAnimation) {
                                 if targeted {
@@ -222,7 +227,10 @@ struct SidebarView: View {
     }
 
     private func bucketCount(_ bucket: WhenBucket) -> Int {
-        todos.filter { $0.bucket() == bucket }.count
+        todos.filter { todo in
+            guard todo.bucket() == bucket else { return false }
+            return !appState.hidesCompleted(todo)
+        }.count
     }
 
     @ViewBuilder
@@ -232,10 +240,15 @@ struct SidebarView: View {
             .contentShape(Rectangle())
             .background(dropTargetID == project.id ? theme.accent.opacity(0.12) : Color.clear)
             .animation(sidebarAnimation, value: dropTargetID)
-            .draggable(project.id.uuidString)
+            .draggable(DragPayload.project(project.id).rawValue)
             .dropDestination(for: String.self) { items, _ in
-                guard let raw = items.first, let draggedID = UUID(uuidString: raw) else { return false }
-                return assignProject(draggedID, toParent: project)
+                guard let raw = items.first, let payload = DragPayload(rawValue: raw) else { return false }
+                switch payload {
+                case .project(let draggedID):
+                    return assignProject(draggedID, toParent: project)
+                case .todo(let draggedID):
+                    return assignTodo(draggedID, to: project)
+                }
             } isTargeted: { targeted in
                 withAnimation(sidebarAnimation) {
                     if targeted {
@@ -344,6 +357,20 @@ struct SidebarView: View {
         dragged.parent = parent
         dragged.area = parent.area
         try? context.save()
+        return true
+    }
+
+    private func assignTodo(_ draggedID: UUID, to project: Project) -> Bool {
+        guard let todo = todos.first(where: { $0.id == draggedID }) else { return false }
+        guard todo.project?.id != project.id else { return false }
+        TodoOrganizer.move(todo, to: project, in: context)
+        return true
+    }
+
+    private func assignTodo(_ draggedID: UUID, toArea area: Area) -> Bool {
+        guard let todo = todos.first(where: { $0.id == draggedID }) else { return false }
+        guard todo.project != nil || todo.area?.id != area.id else { return false }
+        TodoOrganizer.move(todo, to: area, in: context)
         return true
     }
 

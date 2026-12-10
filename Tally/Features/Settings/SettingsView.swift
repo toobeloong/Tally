@@ -43,6 +43,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                     appearanceSection
+                    completedSection
                     storageSection
                     exportSection
                     #if os(macOS)
@@ -110,6 +111,47 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: theme.cornerRadius)
+                    .fill(theme.cardBackground)
+            )
+        }
+    }
+
+    // MARK: - 已完成任务
+
+    private var completedSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("已完成任务")
+
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: Binding(
+                    get: { appState.hideCompletedEnabled },
+                    set: { appState.hideCompletedEnabled = $0 }
+                )) {
+                    Text("自动隐藏较早完成的任务")
+                        .font(Theme.bodyFont)
+                }
+                .toggleStyle(.switch)
+                .accessibilityIdentifier("hide-completed-toggle")
+
+                if appState.hideCompletedEnabled {
+                    Stepper(value: Binding(
+                        get: { appState.hideCompletedDays },
+                        set: { appState.hideCompletedDays = $0 }
+                    ), in: 1...90) {
+                        Text("完成超过 \(appState.hideCompletedDays) 天后隐藏")
+                            .font(Theme.captionFont)
+                    }
+                    .accessibilityIdentifier("hide-completed-days")
+                }
+
+                Text("被隐藏的任务仍会保留，可在列表底部临时显示全部。")
+                    .font(Theme.microFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
             .background(

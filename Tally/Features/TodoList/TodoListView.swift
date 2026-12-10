@@ -4,6 +4,7 @@ import SwiftData
 struct TodoListView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var context
+    @Environment(\.appTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Query(sort: [SortDescriptor(\Todo.sortOrder), SortDescriptor(\Todo.createdDate)])
@@ -90,7 +91,14 @@ struct TodoListView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            TodoBatchBar(todos: allTodos, selectedIDs: $state.selectedTodoIDs)
+            VStack(spacing: 0) {
+                HiddenCompletedHint(hiddenCount: hiddenCompletedCount) {
+                    withAnimation(rowAnimation) {
+                        appState.showAllCompleted.toggle()
+                    }
+                }
+                TodoBatchBar(todos: allTodos, selectedIDs: $state.selectedTodoIDs)
+            }
         }
         .toolbar {
             #if os(iOS)
@@ -204,25 +212,31 @@ struct TodoListView: View {
 
     // MARK: - 数据
 
+    private var baseTodos: [Todo] {
+        switch appState.activeSelection {
+        case .bucket(let bucket):
+            return allTodos.filter { $0.bucket() == bucket }
+        case .allTasks:
+            return allTodos.filter(\.isOpen)
+        case .project(let id):
+            return allTodos.filter { $0.project?.id == id }
+        case .area(let id):
+            return allTodos.filter { $0.area?.id == id || $0.project?.area?.id == id }
+        case .tag(let id):
+            return allTodos.filter { todo in todo.tags.contains { $0.id == id } }
+        }
+    }
+
+    private var hiddenCompletedCount: Int {
+        guard !appState.isSearching, appState.hideCompletedEnabled else { return 0 }
+        return baseTodos.filter { $0.isHiddenCompleted(days: appState.hideCompletedDays) }.count
+    }
+
     private var visibleTodos: [Todo] {
         if appState.isSearching {
             return sorted(searchResults)
         }
-
-        let base: [Todo]
-        switch appState.activeSelection {
-        case .bucket(let bucket):
-            base = allTodos.filter { $0.bucket() == bucket }
-        case .allTasks:
-            base = allTodos.filter(\.isOpen)
-        case .project(let id):
-            base = allTodos.filter { $0.project?.id == id }
-        case .area(let id):
-            base = allTodos.filter { $0.area?.id == id || $0.project?.area?.id == id }
-        case .tag(let id):
-            base = allTodos.filter { todo in todo.tags.contains { $0.id == id } }
-        }
-        return sorted(base)
+        return sorted(baseTodos.filter { !appState.hidesCompleted($0) })
     }
 
     private var searchResults: [Todo] {
@@ -276,6 +290,7 @@ struct TodoListView: View {
 
     private var emptyTitle: String {
         if appState.isSearching { return "没有匹配的任务" }
+        if hiddenCompletedCount > 0 { return "较早完成的任务已自动隐藏" }
         switch appState.activeSelection {
         case .bucket(.logbook): return "还没有完成的任务"
         case .bucket(.today): return "今天没有安排了"
@@ -340,6 +355,7 @@ struct TodoListView: View {
             }
             try? context.save()
         }
+        TodoMoveMenu(todo: todo)
         Divider()
         Button("删除", role: .destructive) {
             withAnimation(rowAnimation) {

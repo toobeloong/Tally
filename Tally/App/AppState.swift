@@ -23,11 +23,60 @@ final class AppState {
         }
     }
 
+    /// 是否自动隐藏较早完成的任务。
+    var hideCompletedEnabled: Bool = AppState.storedHideCompletedEnabled {
+        didSet {
+            #if DEBUG
+            if suppressSettingsPersistence { return }
+            #endif
+            UserDefaults.standard.set(hideCompletedEnabled, forKey: Self.hideCompletedKey)
+        }
+    }
+
+    /// 完成超过多少天后隐藏，默认 7 天。
+    var hideCompletedDays: Int = AppState.storedHideCompletedDays {
+        didSet {
+            let clamped = min(max(hideCompletedDays, 1), 365)
+            if clamped != hideCompletedDays {
+                hideCompletedDays = clamped
+                return
+            }
+            #if DEBUG
+            if suppressSettingsPersistence { return }
+            #endif
+            UserDefaults.standard.set(hideCompletedDays, forKey: Self.hideCompletedDaysKey)
+        }
+    }
+
+    /// 本次使用中临时显示全部已完成任务，跳过自动隐藏。
+    var showAllCompleted: Bool = false
+
+    static let hideCompletedKey = "FlowTask.hideCompletedEnabled"
+    static let hideCompletedDaysKey = "FlowTask.hideCompletedDays"
+
+    static var storedHideCompletedEnabled: Bool {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: hideCompletedKey) != nil else { return true }
+        return defaults.bool(forKey: hideCompletedKey)
+    }
+
+    static var storedHideCompletedDays: Int {
+        let stored = UserDefaults.standard.integer(forKey: hideCompletedDaysKey)
+        return stored > 0 ? stored : 7
+    }
+
+    /// 判断某条任务是否应按「自动隐藏已完成」设置从列表中移除。搜索时不过滤。
+    func hidesCompleted(_ todo: Todo, now: Date = .now) -> Bool {
+        guard hideCompletedEnabled, !showAllCompleted else { return false }
+        return todo.isHiddenCompleted(days: hideCompletedDays, now: now)
+    }
+
     #if DEBUG
     private var debugAreaName: String?
     private var debugProjectName: String?
     private var debugTodoTitle: String?
     private var suppressThemePersistence = false
+    private var suppressSettingsPersistence = false
     #endif
 
     var activeSelection: SidebarSelection {
@@ -55,6 +104,16 @@ final class AppState {
         if let themeName = environment["TALLY_THEME"], let preset = ThemePreset(rawValue: themeName) {
             suppressThemePersistence = true
             themePreset = preset
+        }
+        if let bucketName = environment["TALLY_SELECT_BUCKET"], let bucket = WhenBucket(rawValue: bucketName) {
+            selection = .bucket(bucket)
+        }
+        if environment["TALLY_SHOW_ALL_COMPLETED"] == "1" {
+            showAllCompleted = true
+        }
+        if let rawDays = environment["TALLY_HIDE_COMPLETED_DAYS"], let days = Int(rawDays) {
+            suppressSettingsPersistence = true
+            hideCompletedDays = days
         }
     }
 

@@ -9,6 +9,9 @@ struct TodoRow: View {
     @State private var isHovering = false
     @Environment(\.appTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    @Environment(\.editMode) private var editMode
+    #endif
 
     private var displayTitle: String {
         todo.title.isEmpty ? "无标题" : todo.title
@@ -25,7 +28,29 @@ struct TodoRow: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        if editMode?.wrappedValue.isEditing == true {
+            rowContent
+        } else {
+            rowContent.draggable(DragPayload.todo(todo.id).rawValue)
+        }
+        #else
+        rowContent
+        #endif
+    }
+
+    private var rowContent: some View {
         HStack(alignment: .top, spacing: 10) {
+            #if os(macOS)
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 9))
+                .foregroundStyle(.tertiary)
+                .frame(width: 8)
+                .opacity(isHovering ? 1 : 0)
+                .padding(.top, 5)
+                .draggable(DragPayload.todo(todo.id).rawValue)
+            #endif
+
             CircleCheckbox(isChecked: todo.isCompleted, action: onToggle)
                 .padding(.top, 1)
 

@@ -24,7 +24,17 @@
 - Xcode 16+（Swift 6）
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)（工程文件由 `project.yml` 生成）
 
-## 快速开始
+## 安装（无需编译）
+
+从 [Releases](https://github.com/toobeloong/Tally/releases) 下载最新的 `Tally-*.zip`：
+
+1. 解压并将 `Tally.app` 拖入「应用程序」
+2. 首次打开若提示「无法验证开发者」（应用为 ad-hoc 签名、未经 Apple 公证），右键点击 Tally.app → 打开
+3. 或执行：`xattr -cr /Applications/Tally.app`
+
+发布产物为 universal 二进制，支持 Apple Silicon 与 Intel Mac。
+
+## 从源码构建
 
 ```bash
 git clone https://github.com/toobeloong/Tally.git
@@ -102,6 +112,10 @@ project.yml              # XcodeGen 工程定义
 - Swift 6 / Swift Concurrency
 - XcodeGen 工程生成
 - App Intents、UserNotifications
+
+## 贡献
+
+欢迎提交 Issue 与 PR，开发环境、构建方式与代码约定见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## License
 

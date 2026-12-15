@@ -53,6 +53,7 @@ struct TodoEditorView: View {
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
 
     @State private var newChecklistTitle: String = ""
+    @State private var showCancelledChecklist: Bool = false
     @FocusState private var titleFocused: Bool
     @State private var hasAppeared: Bool = false
 
@@ -211,17 +212,17 @@ struct TodoEditorView: View {
             HStack {
                 SectionLabel("清单")
                 Spacer()
-                if !todo.checklist.isEmpty {
-                    Text("\(todo.checklist.filter(\.isDone).count)/\(todo.checklist.count)")
+                if !todo.activeChecklist.isEmpty {
+                    Text("\(todo.activeChecklist.filter(\.isDone).count)/\(todo.activeChecklist.count)")
                         .font(Theme.microFont)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(todo.checklist.filter(\.isDone).count)))
-                        .animation(reduceMotion ? nil : .snappy, value: todo.checklist.filter(\.isDone).count)
+                        .contentTransition(.numericText(value: Double(todo.activeChecklist.filter(\.isDone).count)))
+                        .animation(reduceMotion ? nil : .snappy, value: todo.activeChecklist.filter(\.isDone).count)
                 }
             }
 
-            ForEach(todo.checklist.sorted(by: { $0.sortOrder < $1.sortOrder })) { item in
+            ForEach(todo.activeChecklist.sorted(by: { $0.sortOrder < $1.sortOrder })) { item in
                 HStack(spacing: 8) {
                     Button {
                         withAnimation(detailAnimation) {
@@ -248,8 +249,7 @@ struct TodoEditorView: View {
 
                     Button {
                         withAnimation(detailAnimation) {
-                            todo.checklist.removeAll { $0.id == item.id }
-                            context.delete(item)
+                            item.cancelledDate = .now
                         }
                         save()
                     } label: {
@@ -258,8 +258,11 @@ struct TodoEditorView: View {
                             .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain)
+                    .help("取消清单项（保留记录）")
                 }
             }
+
+            cancelledChecklistGroup
 
             HStack(spacing: 8) {
                 Image(systemName: "plus")
@@ -269,6 +272,53 @@ struct TodoEditorView: View {
                     .textFieldStyle(.plain)
                     .font(Theme.captionFont)
                     .onSubmit(addChecklistItem)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var cancelledChecklistGroup: some View {
+        let cancelled = todo.cancelledChecklist.sorted(by: { $0.sortOrder < $1.sortOrder })
+        if !cancelled.isEmpty {
+            DisclosureGroup(isExpanded: $showCancelledChecklist) {
+                ForEach(cancelled) { item in
+                    HStack(spacing: 8) {
+                        Image(systemName: "xmark.square")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                        Text(item.title)
+                            .font(Theme.captionFont)
+                            .strikethrough()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Button("恢复") {
+                            withAnimation(detailAnimation) {
+                                item.cancelledDate = nil
+                            }
+                            save()
+                        }
+                        .buttonStyle(.plain)
+                        .font(Theme.microFont)
+                        .foregroundStyle(theme.accent)
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            withAnimation(detailAnimation) {
+                                todo.checklist.removeAll { $0.id == item.id }
+                                context.delete(item)
+                            }
+                            save()
+                        } label: {
+                            Label("彻底删除", systemImage: "trash")
+                        }
+                    }
+                }
+                .padding(.leading, 14)
+            } label: {
+                Text("已取消 \(cancelled.count) 项")
+                    .font(Theme.microFont)
+                    .foregroundStyle(.secondary)
             }
         }
     }

@@ -186,6 +186,7 @@ enum ExportService {
         var title: String
         var isDone: Bool
         var sortOrder: Double
+        var cancelledDate: Date?
     }
 
     private struct JSONTodo: Codable {
@@ -253,7 +254,7 @@ enum ExportService {
             .map { todo -> JSONTodo in
                 let checklistDTOs = todo.checklist
                     .sorted { $0.sortOrder < $1.sortOrder }
-                    .map { JSONChecklistItem(title: $0.title, isDone: $0.isDone, sortOrder: $0.sortOrder) }
+                    .map { JSONChecklistItem(title: $0.title, isDone: $0.isDone, sortOrder: $0.sortOrder, cancelledDate: $0.cancelledDate) }
                 let tagTitles = todo.tags
                     .sorted { $0.sortOrder < $1.sortOrder }
                     .map(\.title)
@@ -314,8 +315,8 @@ enum ExportService {
             let deadline = todo.deadline.map { csvDate($0) } ?? ""
             let completed = todo.completedDate.map { csvDate($0) } ?? ""
             let notes = todo.notes
-            let doneCount = todo.checklist.filter(\.isDone).count
-            let totalCount = todo.checklist.count
+            let doneCount = todo.activeChecklist.filter(\.isDone).count
+            let totalCount = todo.activeChecklist.count
 
             let fields = [
                 todo.title, statusTitle, projectTitle, areaTitle, tagTitles,
@@ -459,7 +460,8 @@ enum ExportService {
             let sortedChecklist = todo.checklist.sorted { $0.sortOrder < $1.sortOrder }
             for item in sortedChecklist {
                 let mark = item.isDone ? "- [x]" : "- [ ]"
-                lines.append("    \(mark) \(item.title)")
+                let suffix = item.isCancelled ? " ~~(已取消)~~" : ""
+                lines.append("    \(mark) \(item.title)\(suffix)")
             }
         }
 

@@ -48,8 +48,8 @@ enum CompletionEngine {
 
         context.insert(nextTodo)
 
-        // 复制清单项，全部重置为未完成。
-        for item in todo.checklist {
+        // 复制清单项，全部重置为未完成；已取消的不带入下一期。
+        for item in todo.activeChecklist {
             let copy = ChecklistItem(
                 title: item.title,
                 isDone: false,

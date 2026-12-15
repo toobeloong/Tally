@@ -99,9 +99,20 @@ final class Todo {
     }
 
     var checklistProgress: Double {
-        guard !checklist.isEmpty else { return 0 }
-        let done = checklist.filter(\.isDone).count
-        return Double(done) / Double(checklist.count)
+        let active = activeChecklist
+        guard !active.isEmpty else { return 0 }
+        let done = active.filter(\.isDone).count
+        return Double(done) / Double(active.count)
+    }
+
+    /// 未取消的清单项（参与进度与待办）。
+    var activeChecklist: [ChecklistItem] {
+        checklist.filter { $0.cancelledDate == nil }
+    }
+
+    /// 已取消的清单项（保留记录，不参与进度）。
+    var cancelledChecklist: [ChecklistItem] {
+        checklist.filter { $0.cancelledDate != nil }
     }
 
     // MARK: 分桶

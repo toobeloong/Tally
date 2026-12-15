@@ -82,6 +82,7 @@ enum ImportService {
         var title: String
         var isDone: Bool?
         var sortOrder: Double?
+        var cancelledDate: Date?
     }
 
     private struct TodoDTO: Decodable {
@@ -260,6 +261,7 @@ enum ImportService {
                     sortOrder: itemDTO.sortOrder ?? 0,
                     todo: todo
                 )
+                item.cancelledDate = itemDTO.cancelledDate
                 context.insert(item)
             }
 

@@ -138,7 +138,8 @@ struct TodoRow: View {
 
     @ViewBuilder
     private var trailingIndicators: some View {
-        if !todo.checklist.isEmpty {
+        let active = todo.activeChecklist
+        if !active.isEmpty {
             HStack(spacing: 3) {
                 ProgressRing(
                     progress: todo.checklistProgress,
@@ -146,12 +147,12 @@ struct TodoRow: View {
                     tint: .secondary,
                     size: 12
                 )
-                Text("\(todo.checklist.filter(\.isDone).count)/\(todo.checklist.count)")
+                Text("\(active.filter(\.isDone).count)/\(active.count)")
                     .font(Theme.microFont)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(todo.checklist.filter(\.isDone).count)))
-                    .animation(reduceMotion ? nil : .snappy, value: todo.checklist.filter(\.isDone).count)
+                    .contentTransition(.numericText(value: Double(active.filter(\.isDone).count)))
+                    .animation(reduceMotion ? nil : .snappy, value: active.filter(\.isDone).count)
             }
         }
     }

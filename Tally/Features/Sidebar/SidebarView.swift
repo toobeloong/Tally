@@ -15,6 +15,7 @@ struct SidebarView: View {
     @State private var creatingKind: CreationKind?
     @State private var newProjectTarget: NewProjectTarget?
     @State private var renameTarget: RenameTarget?
+    @State private var notesTarget: Project?
     @State private var dropTargetID: UUID?
 
     private var sidebarAnimation: Animation {
@@ -224,6 +225,9 @@ struct SidebarView: View {
                 target.onCommit(name)
             }
         }
+        .sheet(item: $notesTarget) { project in
+            ProjectNotesSheet(project: project)
+        }
     }
 
     private func bucketCount(_ bucket: WhenBucket) -> Int {
@@ -277,6 +281,9 @@ struct SidebarView: View {
                             try? context.save()
                         }
                     )
+                }
+                Button("项目备注…") {
+                    notesTarget = project
                 }
                 Divider()
                 Button(project.children.isEmpty ? "删除项目" : "删除项目及其子项目", role: .destructive) {

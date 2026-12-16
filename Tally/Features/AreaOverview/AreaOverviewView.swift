@@ -51,6 +51,7 @@ struct AreaOverviewView: View {
     @State private var collapsedProjectIDs: Set<UUID> = []
     @State private var dropTargetProjectID: UUID?
     @State private var newProjectContext: NewProjectContext?
+    @State private var notesTarget: Project?
 
     private struct NewProjectContext: Identifiable {
         let id = UUID()
@@ -125,6 +126,9 @@ struct AreaOverviewView: View {
                 createProject(named: name, parent: target.parent)
             }
         }
+        .sheet(item: $notesTarget) { project in
+            ProjectNotesSheet(project: project)
+        }
     }
 
     // MARK: - 列表模式
@@ -136,6 +140,7 @@ struct AreaOverviewView: View {
                 directTasksSection(depth: 0)
                 projectsOutline
             } else {
+                projectNotesSection
                 projectsOutline
                 directTasksSection(depth: 1)
             }
@@ -168,6 +173,39 @@ struct AreaOverviewView: View {
     private var projectsOutline: some View {
         ForEach(rootProjects) { project in
             projectOutline(project, depth: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var projectNotesSection: some View {
+        if let project {
+            Section {
+                Button {
+                    notesTarget = project
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "text.alignleft")
+                            .font(Theme.microFont)
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 2)
+                        if project.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text("添加项目备注说明…")
+                                .font(Theme.captionFont)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(project.notes)
+                                .font(Theme.captionFont)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(4)
+                        }
+                        Spacer(minLength: 4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
+            }
         }
     }
 

@@ -54,6 +54,8 @@ struct TodoEditorView: View {
 
     @State private var newChecklistTitle: String = ""
     @State private var showCancelledChecklist: Bool = false
+    @State private var showingProjectPicker: Bool = false
+    @State private var showingAreaPicker: Bool = false
     @FocusState private var titleFocused: Bool
     @State private var hasAppeared: Bool = false
 
@@ -180,21 +182,35 @@ struct TodoEditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("归类")
 
-            Picker("项目", selection: $todo.project) {
-                Text("无").tag(Project?.none)
-                ForEach(projects) { project in
-                    Text(project.title).tag(Optional(project))
+            organizationRow(title: "项目", value: todo.project.map(projectPathLabel) ?? "无") {
+                showingProjectPicker = true
+            }
+            .popover(isPresented: $showingProjectPicker) {
+                EntityPicker(
+                    title: "选择项目",
+                    noneLabel: "无项目",
+                    items: projects.filter { !$0.isArchived },
+                    label: projectPathLabel,
+                    selectedID: todo.project?.id
+                ) { project in
+                    todo.project = project
                 }
             }
-            .pickerStyle(.menu)
 
-            Picker("区域", selection: $todo.area) {
-                Text("无").tag(Area?.none)
-                ForEach(areas) { area in
-                    Text(area.title).tag(Optional(area))
+            organizationRow(title: "区域", value: todo.area?.title ?? "无") {
+                showingAreaPicker = true
+            }
+            .popover(isPresented: $showingAreaPicker) {
+                EntityPicker(
+                    title: "选择区域",
+                    noneLabel: "无区域",
+                    items: areas,
+                    label: { $0.title },
+                    selectedID: todo.area?.id
+                ) { area in
+                    todo.area = area
                 }
             }
-            .pickerStyle(.menu)
         }
         .onChange(of: todo.project) { _, newProject in
             if todo.area == nil, let inherited = newProject?.area {
@@ -203,6 +219,39 @@ struct TodoEditorView: View {
             save()
         }
         .onChange(of: todo.area) { _, _ in save() }
+    }
+
+    private func organizationRow(title: String, value: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(Theme.captionFont)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(Theme.captionFont)
+                    .foregroundStyle(value == "无" ? Color.secondary : Color.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func projectPathLabel(_ project: Project) -> String {
+        var components = [project.title]
+        var parent = project.parent
+        while let node = parent {
+            components.insert(node.title, at: 0)
+            parent = node.parent
+        }
+        if let area = project.area {
+            components.insert(area.title, at: 0)
+        }
+        return components.joined(separator: " / ")
     }
 
     // MARK: - 清单

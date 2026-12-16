@@ -89,4 +89,57 @@ struct BackupServiceTests {
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(files.count == 2)
     }
+
+    @Test("备份文件名可解析回日期")
+    func parseFileNameDate() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let expected = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8))
+        #expect(BackupService.date(fromFileName: "Tally备份-2026-12-08.json") == expected)
+        #expect(BackupService.date(fromFileName: "notes.txt") == nil)
+        #expect(BackupService.date(fromFileName: "Tally备份-无效.json") == nil)
+    }
+
+    @Test("超过 7 天的备份在下次备份时被清理")
+    func oldBackupsArePruned() throws {
+        let calendar = Calendar.current
+        let oldDay = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 9)) ?? .now
+        let recentDay = calendar.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 9)) ?? .now
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9)) ?? .now
+
+        _ = try service.backupNow(using: container.mainContext, now: oldDay)
+        _ = try service.backupNow(using: container.mainContext, now: recentDay)
+        _ = try service.backupNow(using: container.mainContext, now: today)
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+        #expect(files == ["Tally备份-2026-12-05.json", "Tally备份-2026-12-08.json"])
+    }
+
+    @Test("恰好第 7 天前的备份被清理")
+    func boundaryDayIsPruned() throws {
+        let calendar = Calendar.current
+        let boundary = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9)) ?? .now
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9)) ?? .now
+
+        _ = try service.backupNow(using: container.mainContext, now: boundary)
+        _ = try service.backupNow(using: container.mainContext, now: today)
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files == ["Tally备份-2026-12-08.json"])
+    }
+
+    @Test("清理只影响备份文件，不删除目录中的其他文件")
+    func pruningLeavesUnrelatedFiles() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let oldBackup = directory.appendingPathComponent("Tally备份-2026-01-01.json")
+        let note = directory.appendingPathComponent("note.txt")
+        try Data("x".utf8).write(to: oldBackup)
+        try Data("x".utf8).write(to: note)
+
+        let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9)) ?? .now
+        _ = try service.backupNow(using: container.mainContext, now: today)
+
+        #expect(!FileManager.default.fileExists(atPath: oldBackup.path))
+        #expect(FileManager.default.fileExists(atPath: note.path))
+    }
 }

@@ -47,6 +47,7 @@ final class BackupService {
     static let directoryKey = "FlowTask.backupDirectory"
     static let lastBackupKey = "FlowTask.lastBackupDate"
     static let fileNamePrefix = "Tally备份"
+    static let retentionDays = 7
 
     let defaults: UserDefaults
 
@@ -105,6 +106,15 @@ final class BackupService {
 
     static func fileName(for date: Date) -> String {
         "\(fileNamePrefix)-\(dayFormatter.string(from: date)).json"
+    }
+
+    static func date(fromFileName name: String) -> Date? {
+        let prefix = "\(fileNamePrefix)-"
+        guard name.hasPrefix(prefix), name.hasSuffix(".json") else { return nil }
+        let start = name.index(name.startIndex, offsetBy: prefix.count)
+        let end = name.index(name.endIndex, offsetBy: -".json".count)
+        guard start < end else { return nil }
+        return dayFormatter.date(from: String(name[start..<end]))
     }
 
     private static let dayFormatter: DateFormatter = {
@@ -169,7 +179,18 @@ final class BackupService {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(Self.fileName(for: now))
         try data.write(to: url, options: .atomic)
+        pruneOldBackups(in: directory, now: now)
         return url
+    }
+
+    private func pruneOldBackups(in directory: URL, now: Date) {
+        guard let cutoff = Calendar.current.date(byAdding: .day, value: -Self.retentionDays, to: now) else { return }
+        let manager = FileManager.default
+        guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        for file in files {
+            guard let date = Self.date(fromFileName: file.lastPathComponent), date < cutoff else { continue }
+            try? manager.removeItem(at: file)
+        }
     }
 
     private func startTimerIfNeeded() {
